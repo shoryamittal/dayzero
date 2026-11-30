@@ -1,3 +1,4 @@
+import {rubricCriteria} from './rubric.mjs';
 import {assistInput,sections,validateAssistResult} from './assist-model.mjs';
 import {externalIntegrationsEnabled,INTEGRATION_PENDING_MESSAGE} from './integration-policy.mjs';
 import {hasDraftContent} from './pitch-content.mjs';
@@ -149,6 +150,9 @@ export function pitchNextSteps(project){
  ['impact','Define a useful outcome','What would improve for the user, and how would you measure it?'],
  ['ask','Land the next step','What support do you need, and what specific action would it enable?']
  ];
- return prompts.filter(([key])=>!hasDraftContent(project?.[key]))
+ const criteria=rubricCriteria(project?.rules);
+ if(new Set(criteria.map(c=>c.unit)).size===1)criteria.sort((a,b)=>b.amount-a.amount);
+ const ordered=[...new Set([...criteria.map(c=>c.section).filter(Boolean),...prompts.map(([key])=>key)])];
+ return ordered.map(key=>prompts.find(([section])=>section===key)).filter(([key])=>!hasDraftContent(project?.[key]))
  .slice(0,3).map(([key,title,question])=>({key,title,question}));
 }
