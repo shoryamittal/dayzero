@@ -1,7 +1,7 @@
 import {lookup} from 'node:dns/promises';
 import {get} from 'node:https';
 import {isIP} from 'node:net';
-import {externalAPIsEnabled, pendingIntegration} from './service-policy.mjs';
+import {checkProvider, externalAPIsEnabled, pendingIntegration} from './service-policy.mjs';
 
 export function publicAddress(address) {
   // Use globally routable IPv4 only. Reject IPv6 and mapped/private ranges.
@@ -71,6 +71,11 @@ export default async function handler(request,response) {
   response.setHeader('X-Content-Type-Options','nosniff');
   if (request.method !== 'GET') return response.status(405).json({error:'Use GET.'});
   if (!externalAPIsEnabled()) return response.status(503).json(pendingIntegration);
+  const denial = checkProvider(request.headers?.authorization);
+  if (denial) {
+    if (denial.retry) response.setHeader('Retry-After', String(denial.retry));
+    return response.status(denial.status).json({error: denial.error});
+  }
   try {
     const url=new URL(request.url,'https://pitchviva.invalid').searchParams.get('url');
     if (!url || url.length>1000) return response.status(400).json({error:'Add a competition page link.'});

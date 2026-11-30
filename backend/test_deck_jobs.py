@@ -27,6 +27,20 @@ class JobTests(unittest.TestCase):
         self.addCleanup(self.api.close)
         self.brief=dict(competition=dict(name='Case Buster 2.0',organizer='IETE SPIT',year=2026,round='Round 1'),topic='Queues',audience='Student judges')
         self.slides=json.loads((Path(__file__).parent/'examples/pilot-content.json').read_text())['slides']
+    def test_team_grant_is_bound_to_one_workspace_and_deck_routes(self):
+        secret = 'fixture-' * 6
+        headers = {'Authorization':'Bearer ws1.one.' + secret, 'X-Workspace':'one'}
+        with patch.dict(os.environ, {'PPT_WORKSPACE_TOKENS':json.dumps({'one':secret})}):
+            created = self.api.post('/decks', json=self.brief, headers=headers)
+            self.assertEqual(created.status_code,201,created.text)
+            path = '/decks/' + created.json()['id']
+            self.assertEqual(self.api.get(path, headers=headers).status_code,200)
+            self.assertEqual(self.api.get(path, headers=headers | {'X-Workspace':'two'}).status_code,403)
+            self.assertEqual(self.api.get('/competitions/catalog', headers=headers).status_code,200)
+            self.assertEqual(self.api.get('/catalog', headers=headers).status_code,403)
+            self.assertEqual(self.api.get('/openapi.json', headers=headers).status_code,404)
+        self.assertEqual(self.api.get(path, headers=headers).status_code,401)
+
     def new(self,**extra):
         r=self.api.post('/decks',json=self.brief|extra)
         self.assertEqual(r.status_code,201,r.text);return r.json()

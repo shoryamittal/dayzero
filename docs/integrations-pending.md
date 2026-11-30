@@ -31,3 +31,5 @@ Do not expose the Python service token to a public browser. Keep the existing lo
 6. Verify the deployed environment and record observed results. Disable the service gate again if it fails; local editing/review/export must remain available.
 
 No credentials have been created, requested from the user, connected or activated as part of this completion pass. Accounts, payment handling and commercial delivery are substantive pending work, not a one-variable setup step.
+
+A trusted server gateway must authenticate the user before calling the live Node provider endpoints. Set PITCHVIVA_PROVIDER_TOKEN to a random server-only secret of at least 32 characters and send it as a bearer token from that gateway. Keep the browser switch off until the gateway exists. Each running instance accepts up to 60 live requests per minute. Set provider-side budgets and a shared edge quota before enabling a public rollout.

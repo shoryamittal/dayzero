@@ -59,3 +59,22 @@ test('cancellation reaches a configured standard review request immediately',asy
  }),{remote:true,signal:controller.signal});
  await assert.rejects(pending,/cancelled/);
 });
+
+test('the revision plan and download preserve cross-slide and chart evidence',async()=>{
+ const repeated='Students collected their preordered lunches at the campus counter during the two day trial.';
+ const slides=[slide(1,repeated),{...slide(2,repeated),objects:{charts:1,tables:1},chartData:{inspected:1,series:2,values:8},noteWords:17}];
+ const {model}=await runPresentationReview(slides,{fetcher:noNetwork});
+ const findings=model.findings.filter(f=>f.index===2);
+ assert.ok(findings.some(f=>f.topic==='Repeated passage'&&f.quote===repeated&&/slide 1/.test(f.action)));
+ assert.ok(findings.some(f=>f.topic==='Chart review'&&/8 cached values/.test(f.quote)));
+ assert.ok(findings.some(f=>f.topic==='Table review'));
+ assert.match(reviewMarkdown(model),/1 chart · 1 table · 17 speaker-note words/);
+ await assert.rejects(()=>runPresentationReview([{...slides[1],index:1,chartData:{inspected:2,series:2,values:8}}]),/metadata/);
+});
+
+test('research links require a public-facing HTTPS scheme and escape the display name',async()=>{
+ const {sourceLink}=await import('../dist/deep-review-view.mjs');
+ assert.equal(sourceLink('file:///tmp/test','<source>'),'&lt;source&gt;');
+ assert.equal(sourceLink('https://name@example.org','source'),'source');
+ assert.match(sourceLink('https://example.org','A & B'),/rel="noopener noreferrer">A &amp; B/);
+});

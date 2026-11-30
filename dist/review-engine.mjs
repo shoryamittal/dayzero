@@ -25,7 +25,7 @@ function outlineTitle(doc, fallback) {
  return (best?.text||fallback||'Visual slide').slice(0,90);
 }
 
-export function inspectSlide(doc, index, canvas){
+export function inspectSlide(doc, index, canvas, noteWords=null, chartData=null){
  const paragraphs=[], runs=[], pictures=nodes(doc,'pic');
  for(const p of nodes(doc,'p')){
    const defaults=nodes(p,'pPr')[0]?.getElementsByTagNameNS('*','defRPr')[0];
@@ -55,12 +55,22 @@ export function inspectSlide(doc, index, canvas){
   }
  }
  const text=paragraphs.join(' '),title=outlineTitle(doc,paragraphs[0]);
- return {index,outside,title,paragraphs,runs,text,count:words(text).length,pictures:pictures.length,missingAlt:pictures.filter(pic=>!nodes(pic,'cNvPr')[0]?.getAttribute('descr')?.trim()).length,hidden:doc.documentElement.getAttribute('show')==='0'};
+ const objects = {
+  charts: nodes(doc,'chart').length, tables: nodes(doc,'tbl').length,
+  videos: nodes(doc,'videoFile').length, audio: nodes(doc,'audioFile').length,
+  diagrams: nodes(doc,'relIds').length
+ };
+ return {index,outside,title,paragraphs,runs,text,objects,noteWords,chartData,count:words(text).length,pictures:pictures.length,missingAlt:pictures.filter(pic=>!nodes(pic,'cNvPr')[0]?.getAttribute('descr')?.trim()).length,hidden:doc.documentElement.getAttribute('show')==='0'};
 }
 
 export function auditSlide(slide){
  const findings=[];
  function add(topic,quote,action,passage=quote){findings.push({topic,quote,action,passage,index:slide.index});}
+ const objects=slide.objects || {};
+ if(objects.charts)add('Chart review',slide.chartData?slide.chartData.inspected+' of '+objects.charts+' charts inspected · '+slide.chartData.series+' series · '+slide.chartData.values+' cached values':objects.charts+' chart object(s)','Check the units, axis scale, source and date in the original chart. Match its main value to the slide headline.');
+ if(objects.tables)add('Table review',objects.tables+' table(s)','Check row and column headings, units and cell legibility in slideshow view.');
+ if(objects.diagrams)add('Diagram review',objects.diagrams+' SmartArt object(s)','Trace the sequence and labels in the original diagram. Check that the slide explains the relationship.');
+ if(objects.videos||objects.audio)add('Playback',[(objects.videos||0)+' video', (objects.audio||0)+' audio'].join(' / '),'Rehearse playback on the presenting device and prepare a still image or transcript.');
  if(!slide.count)add('Visual review','No editable slide text found','Open the slide and verify the message in images, charts or diagrams.');
  if(slide.outside.length)add('Object bounds',slide.outside.join(', '),'Check these objects in slideshow view. Their stored bounds cross the canvas edge. Cropping may be intentional.');
  if(slide.hidden)add('Submission','Slide is marked hidden','Confirm whether judges should see it and whether it counts toward the slide limit.');
@@ -73,8 +83,8 @@ export function auditSlide(slide){
  for(const line of slide.paragraphs){
    const vague=line.match(/\b(revolutionary|game[- ]changing|cutting[- ]edge|seamless|best[- ]in[- ]class|state[- ]of[- ]the[- ]art)\b/i);
    if(vague)add('Wording',line,'Replace “'+vague[0]+'” with the action a user can take or the change you observed.');
-   if(/\b(?:TODO|TBD|lorem ipsum|insert (?:text|title) here)\b/i.test(line))add('Unfinished text',line,'Resolve the placeholder before submission.');
-   if(/\d(?:[\d,.]*\d)?\s*(?:%|percent\b|times faster\b)/i.test(line)&&!/https?:|\b(source|survey|pilot|sample|baseline|measured|study|interview)\b/i.test(slide.text))add('Evidence',line,'Add a source or test description with the baseline, sample size and date. Verify the underlying number.');
+   if(/\b(?:TODO|TBD|lorem ipsum|ADD (?:DATA|EVIDENCE)|insert (?:text|title) here)\b/i.test(line))add('Unfinished text',line,'Resolve the placeholder before submission.');
+   if(/\d(?:[\d,.]*\d)?\s*(?:%|percent\b|times faster\b)/i.test(line)&&!/https?:|\b(source|survey|pilot|sample|baseline|measured|study|interview)\b/i.test(line))add('Evidence',line,'Add a source or test description with the baseline, sample size and date. Verify the underlying number.');
    if(words(line).length>32)add('Long passage',line,'Split the takeaway from the supporting detail. Read the first sentence aloud as a slide headline.');
  }
  return findings;
@@ -176,9 +186,21 @@ export function assessRule(rule,slides){
 }
 
 export function buildReview(slides, rules='') {
+ const priorPassages=new Map(), repeated=[];
+ for(const slide of slides.filter(s=>!s.hidden)){
+  for(const passage of new Set(slide.paragraphs)){
+   if(words(passage).length<12 || passage===slide.title)continue;
+   const normalized=passage.toLowerCase().replace(/\s+/g,' ').trim();
+   const earlier=priorPassages.get(normalized);
+   if(earlier && earlier!==slide.index)repeated.push({index:slide.index,topic:'Repeated passage',quote:passage,passage,
+    action:'This passage also appears on slide '+earlier+'. Keep it where it supports the main point, or explain what changes on this slide.'});
+   else priorPassages.set(normalized,slide.index);
+  }
+ }
  const priority=['Unfinished text','Evidence','Submission','Object bounds','Projection','Visual review','Wording','Reading load','Image accessibility','Typography','Long passage'];
+ priority.push('Chart review','Table review','Diagram review','Playback','Repeated passage');
  const lens=topic=>topic==='Evidence'?'evidence':['Projection','Reading load','Typography','Long passage'].includes(topic)?'readability':topic==='Submission'?'rules':'clarity';
- const issues=slides.flatMap(auditSlide).sort((a,b)=>priority.indexOf(a.topic)-priority.indexOf(b.topic)).map((i,n)=>({...i,id:'slide-'+n,lens:lens(i.topic),severity:['Unfinished text','Evidence','Submission'].includes(i.topic)?'priority':'review',basis:['Projection','Object bounds','Image accessibility','Typography','Submission','Reading load'].includes(i.topic)?'File check':'Wording check'}));
+ const issues=slides.flatMap(auditSlide).concat(repeated).sort((a,b)=>priority.indexOf(a.topic)-priority.indexOf(b.topic)).map((i,n)=>({...i,id:'slide-'+n,lens:lens(i.topic),severity:['Unfinished text','Evidence','Submission'].includes(i.topic)?'priority':'review',basis:['Projection','Object bounds','Image accessibility','Typography','Submission','Reading load','Chart review','Table review','Diagram review','Playback'].includes(i.topic)?'File check':'Wording check'}));
  const checks=splitReviewRules(rules).map(({rule,originalRule},n)=>({id:'rule-'+n,rule,originalRule,...assessRule(rule,slides)}));
  const breaches=checks.filter(c=>['Over limit','Below minimum','Font mismatch'].includes(c.state));
  const findings=[...breaches.map(c=>({id:c.id,topic:c.state,quote:c.rule,action:c.detail,index:c.slide||null,lens:'rules',severity:'priority',basis:'Supplied rule'})),...issues];
@@ -204,6 +226,17 @@ export function compareReviews(previous, current) {
  }));
 }
 
+export function slideInventory(slide) {
+ const items=[slide.count+' editable words',slide.pictures+(slide.pictures===1?' picture':' pictures')];
+ if (slide.objects) {
+  for (const [key,label] of [['charts','charts'],['tables','tables'],['diagrams','SmartArt diagrams'],['videos','videos'],['audio','audio objects']]) {
+   if (slide.objects[key]) items.push(slide.objects[key]+' '+(slide.objects[key]===1?label.replace(/s$/,''):label));
+  }
+ }
+ items.push(Number.isInteger(slide.noteWords) ? slide.noteWords+' speaker-note words' : 'Speaker notes unassessed');
+ return items.join(' · ');
+}
+
 export function reviewMarkdown(model, {name='Deck review',event='',demo=false,stage='screening',addressed=new Set(),comparison=null}={}) {
  const research=model.research;
  const context=research?['\n## Competition context',
@@ -223,7 +256,7 @@ export function reviewMarkdown(model, {name='Deck review',event='',demo=false,st
  '\n## Supplied rules',...(model.suppliedRules?.trim()?['### Original supplied text',model.suppliedRules,'### Requirement checks']:[]),
  ...(model.checks.length?model.checks.map(c=>`- ${c.rule}\n  ${c.state}: ${c.detail}`):['No organiser rules supplied.']),
  ...context,
- '\n## Slide text',...model.slides.map(s=>`### Slide ${s.index}: ${s.title}\n${s.paragraphs.join('\n\n')}`),
+ '\n## Slide text',...model.slides.map(s=>`### Slide ${s.index}: ${s.title}\n${slideInventory(s)}\n\n${s.paragraphs.join('\n\n')}`),
  '\n## Review scope',`Round: ${stage==='demo'?'Live demo':stage==='auto'?'Competition review':'Idea screening'}. Checks use editable text and stored metadata. Topic matches are candidates, not verified evidence. Inspect original slide layouts, inherited fonts, chart data and organiser rules manually. No selection prediction.`,
  'Checked items are marked addressed by you, not automatically verified. Checklist state lasts for this review session.'];
  return out.filter(Boolean).join('\n\n');
