@@ -1,0 +1,28 @@
+name: Verify PitchViva
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check browser, API and offline assets
+        run: |
+          npm run build
+          git diff --exit-code -- dist/offline-assets.js dist/sw.js
+      - name: Install local rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress poppler-utils fontconfig fonts-liberation fonts-noto-core fonts-dejavu-core
+          python3 -m venv "$RUNNER_TEMP/pitchviva-venv"
+          "$RUNNER_TEMP/pitchviva-venv/bin/pip" install -r backend/requirements.txt
+      - name: Verify workspace isolation and PowerPoint rendering
+        working-directory: backend
+        run: '"$RUNNER_TEMP/pitchviva-venv/bin/python" -m unittest discover'

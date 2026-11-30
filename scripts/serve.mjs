@@ -2,9 +2,9 @@ import {createServer} from 'node:http';
 import {Readable} from 'node:stream';
 import {readFile} from 'node:fs/promises';
 import {extname, resolve, sep} from 'node:path';
-import {handleReviewAI} from '../api/review-ai.mjs';
+import reviewAPI from '../api/review-ai.mjs';
 import {handleDeckReview} from '../api/deck-review.mjs';
-import {handleAssist} from '../api/assist.mjs';
+import assistAPI from '../api/assist.mjs';
 
 import generate from '../api/pptx.mjs';
 import competition from '../api/competition.mjs';
@@ -17,8 +17,11 @@ const base = 'http://' + host + ':' + port;
 const root = resolve('dist');
 const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.md': 'text/plain; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8'};
 
+const {headers: [{headers: siteHeaders}]} = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+
 createServer(async (incoming, outgoing) => {
   try {
+    for (const {key, value} of siteHeaders) outgoing.setHeader(key, value);
     const url = new URL(incoming.url, base);
     if (url.pathname === '/health' && ['GET', 'HEAD'].includes(incoming.method)) {
       outgoing.writeHead(200, {'Content-Type': 'application/json', 'Cache-Control': 'no-store'});
@@ -39,7 +42,7 @@ createServer(async (incoming, outgoing) => {
       const method = incoming.method;
       const request = new Request(url, {method, headers: incoming.headers,
         ...(method === 'GET' || method === 'HEAD' ? {} : {body: Readable.toWeb(incoming), duplex: 'half'})});
-      const response = await (url.pathname === '/api/review-ai' ? handleReviewAI : url.pathname === '/api/deck-review' ? handleDeckReview : handleAssist)(request);
+      const response = await (url.pathname === '/api/review-ai' ? reviewAPI.fetch : url.pathname === '/api/deck-review' ? handleDeckReview : assistAPI.fetch)(request);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
       outgoing.end(Buffer.from(await response.arrayBuffer()));
       return;

@@ -2,7 +2,7 @@ import {prepareCompetition} from './review-research.mjs';
 import {model as defaultModel} from '../dist/assist-model.mjs';
 import {reviewInput} from './deck-review.mjs';
 import {deepContext,validateSlideBatch,validateStrategy} from '../dist/deep-review-model.mjs';
-import {externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
+import {trustedProvider, externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const str={type:'STRING'},integer={type:'INTEGER'};
 const object=(properties)=>({type:'OBJECT',properties,required:Object.keys(properties)});
@@ -116,4 +116,4 @@ export async function handleReviewAI(request,{fetcher=fetch,serverKey=process.en
   return reply({error:error.status?'Extended analysis is temporarily unavailable. Please try again later.':error.name==='TimeoutError'||error.name==='AbortError'?'The AI request timed out. Your standard review is still available.':'The AI result failed grounding or completeness checks. Retry the deep review; standard checks are still available.'},error.status||502);
  }
 }
-export default {fetch:request=>handleReviewAI(request)};
+export default {fetch: trustedProvider(handleReviewAI)};

@@ -1,3 +1,4 @@
+import {requestBudget} from './service-policy.mjs';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {makePowerPoint} from '../dist/deck-design.mjs';
@@ -7,6 +8,7 @@ import {withSpeakerNotes} from '../dist/pitch-kit.mjs';
 
 const mime = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 const limit = 4 * 1024 * 1024;
+const exportBudget = requestBudget(30);
 const slots = 2;
 let active = 0;
 let libraries;
@@ -41,6 +43,11 @@ export default async function generate(req, res) {
   if (active >= slots) {
     res.setHeader('Retry-After', '3');
     return json(res, 503, {error: 'Both export slots are occupied. Retry shortly.'});
+  }
+  const retry = exportBudget();
+  if (retry) {
+    res.setHeader('Retry-After', String(retry));
+    return json(res, 429, {error: 'Export capacity reached. Retry shortly or export on your device.'});
   }
   active++;
   try {

@@ -17,9 +17,11 @@ function restore(draft){
 try{const saved=sessionStorage.getItem(storageKey);if(saved){restore(JSON.parse(saved));status('Draft restored in this tab. Enter the access token to reconnect.')}}catch{status('The saved draft could not be restored. You can import a backup or create a new draft.')}
 async function request(path,method='GET',body,extra={}){
  if(!$('token').value.trim())throw Error('Enter your workspace access token first.');
+ const access=$('token').value.trim();
+ const scoped=/^ws1\.([A-Za-z0-9_-]{1,64})\./.exec(access);
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000);
  try{
-  const r=await fetch(API+path,{method,signal:controller.signal,headers:{Authorization:'Bearer '+$('token').value.trim(),'X-Workspace':workspace,'Content-Type':'application/json',...extra},body:body===undefined?undefined:JSON.stringify(body)});
+  const r=await fetch(API+path,{method,signal:controller.signal,headers:{Authorization:'Bearer '+access,'X-Workspace':scoped?.[1]||workspace,'Content-Type':'application/json',...extra},body:body===undefined?undefined:JSON.stringify(body)});
   if(!r.ok){let e;try{e=await r.json()}catch{e={detail:'Server returned '+r.status}}const error=Error(typeof e.detail==='string'?e.detail:JSON.stringify(e.detail));error.status=r.status;throw error}
   return r;
  }catch(e){

@@ -24,7 +24,15 @@ export function reviewInput(data) {
     });
     const pictures=integer(slide.pictures,10000),missingAlt=integer(slide.missingAlt,10000);
     if(missingAlt>pictures) throw Error('Invalid picture metadata.');
-    return {index:i+1,title:text(slide.title,90),paragraphs,text:joined,
+    const objects=slide.objects==null?null:Object.fromEntries(['charts','tables','diagrams','audio','videos']
+      .map(key=>[key,integer(slide.objects[key]??0,10000)]));
+    let chartData=null;
+    if(slide.chartData!=null) {
+      const c=slide.chartData;
+      chartData={inspected:integer(c.inspected,objects?.charts||0),series:integer(c.series,1000000),values:integer(c.values,100000000)};
+    }
+    const noteWords=slide.noteWords==null?null:integer(slide.noteWords,2000000);
+    return {index:i+1,objects,chartData,noteWords,title:text(slide.title,90),paragraphs,text:joined,
       count:(joined.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]).length,
       runs,outside:slide.outside.map(name=>text(name,1000)),pictures,missingAlt,hidden:slide.hidden};
   });

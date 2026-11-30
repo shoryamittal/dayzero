@@ -31,3 +31,25 @@ test('client-supplied credentials cannot activate a service without an owner-sid
  assert.equal((await handleAssist(request('/api/assist',{mode:'review',input:{problem:'Example'}},headers),noNetwork,{externalEnabled:true,serverKey:''})).status,401);
  assert.equal((await handleReviewAI(request('/api/review-ai',{action:'slides'},headers),{externalEnabled:true,serverKey:'',fetcher:noNetwork})).status,401);
 });
+
+test('the public live entry point requires a trusted gateway before reading input', async () => {
+ const {trustedProvider,requestBudget}=await import('../api/service-policy.mjs');
+ const original=process.env.PITCHVIVA_ENABLE_EXTERNAL_APIS, token=process.env.PITCHVIVA_PROVIDER_TOKEN;
+ let called=0;
+ const guarded=trustedProvider(()=>{called++;return new Response();});
+ try{
+  process.env.PITCHVIVA_ENABLE_EXTERNAL_APIS='1';delete process.env.PITCHVIVA_PROVIDER_TOKEN;
+  assert.equal((await guarded(request('/api/review-ai',{}))).status,503);
+  const credential='fixture'.repeat(7);
+  process.env.PITCHVIVA_PROVIDER_TOKEN=credential;
+  assert.equal((await guarded(request('/api/review-ai',{}))).status,401);
+  assert.equal(called,0);
+  assert.equal((await guarded(request('/api/review-ai',{}, {Authorization:'Bearer '+credential}))).status,200);
+  assert.equal(called,1);
+  const budget=requestBudget(2,1000);
+  assert.deepEqual([budget(0),budget(1),budget(2),budget(999),budget(1000)],[0,0,1,1,0]);
+ }finally{
+  for(const [key,value] of [['PITCHVIVA_ENABLE_EXTERNAL_APIS',original],['PITCHVIVA_PROVIDER_TOKEN',token]])
+   if(value===undefined) delete process.env[key];else process.env[key]=value;
+ }
+});

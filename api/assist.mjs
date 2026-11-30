@@ -1,5 +1,5 @@
 import {assistInput, model, modes, sections, validateAssistResult} from '../dist/assist-model.mjs';
-import {externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
+import {trustedProvider, externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
 
 const instructions = {
   draft: [
@@ -91,5 +91,4 @@ export async function handleAssist(request, fetcher = fetch, {serverKey=process.
   }
 }
 
-export default {fetch: request => handleAssist(request)};
-
+export default {fetch: trustedProvider(handleAssist)};

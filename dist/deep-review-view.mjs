@@ -40,3 +40,13 @@ export function deepFinding(i){
  (i.ruleQuote?'<p class="rv-rule-anchor"><strong>Competition requirement</strong> '+esc(i.ruleQuote)+'</p>':'')+
  (i.rewrite?'<h5>Suggested wording · verify before using</h5><blockquote>'+esc(i.rewrite)+'</blockquote>':'');
 }
+
+export function sourceLink(value,label) {
+ const fallback=esc(label||value);
+ try {
+  const url=new URL(value);
+  if(url.protocol==='https:'&&!url.username&&!url.password)
+   return '<a href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer">'+fallback+'</a>';
+ }catch{}
+ return fallback;
+}

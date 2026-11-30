@@ -3,23 +3,42 @@ import json
 import sqlite3
 import os
 import secrets
+import re
 import time
 from uuid import uuid4
-from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from providers import canva, canva_template, identify, LookupFailure
 from ranking import rank
 from research import resolve, lookup, series
 from store import connection, norm, rows, key
 
-def backend(authorization: str=Header(default='')):
-    token=os.getenv('PPT_BACKEND_TOKEN','')
-    if not token or not secrets.compare_digest(authorization.encode(),('Bearer '+token).encode()):
-        raise HTTPException(401,'A server-side service token is required.')
+WORKSPACE_PATHS = {'/competitions/catalog', '/decks', '/decks/{jid}', '/decks/{jid}/draft',
+                   '/decks/{jid}/generate', '/decks/{jid}/files/{kind}'}
+
+def backend(request: Request, authorization: str=Header(default='')):
+    owner = os.getenv('PPT_BACKEND_TOKEN', '')
+    if owner and secrets.compare_digest(authorization.encode(), ('Bearer ' + owner).encode()):
+        return
+    grant = re.fullmatch(r'Bearer ws1\.([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{32,128})', authorization)
+    if grant:
+        workspace, supplied = grant.groups()
+        try:
+            configured = json.loads(os.getenv('PPT_WORKSPACE_TOKENS', '{}'))
+        except ValueError:
+            configured = {}
+        secret = configured.get(workspace) if isinstance(configured, dict) else None
+        if isinstance(secret, str) and secrets.compare_digest(supplied.encode(), secret.encode()):
+            if (request.headers.get('x-workspace') != workspace or
+                    request.scope['route'].path not in WORKSPACE_PATHS):
+                raise HTTPException(403, 'This credential is scoped to its deck workspace.')
+            return
+    raise HTTPException(401, 'A valid workspace or service credential is required.')
+
 def tenant(x_workspace: str=Header(min_length=1,max_length=128)):
     return x_workspace
 
-app=FastAPI(title='PPTGenerator catalog and matching',version='4.1',dependencies=[Depends(backend)])
+app=FastAPI(title='PPTGenerator catalog and matching',version='4.1',dependencies=[Depends(backend)], docs_url=None, redoc_url=None, openapi_url=None)
 class Select(BaseModel):
     name: str=Field(min_length=2,max_length=160)
     year: int|None=Field(default=None,ge=1990,le=2100)
