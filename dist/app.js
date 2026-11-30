@@ -1,3 +1,4 @@
+import {rubricCriteria} from './rubric.mjs';
 import {pitchNextSteps} from './pitch-builder.mjs';
 import {hasDraftContent} from './pitch-content.mjs';
 import {createProjectSnapshot,restoreProjectSnapshot} from './project-history.mjs';
@@ -381,6 +382,7 @@ function projectNext(a){
 }
 
 function studioProcess(){
+ const criteria=rubricCriteria(project.rules);
  const delivery=pitchDelivery(project);
  const build=project.pitchBuild,active=studioLookups.has(project.id),known=!!project.rules.trim();
  const labels={waiting:'Next',running:active?'Working':'Paused',done:'Ready',limited:'Needs attention',pending:'API pending',local:'Local workspace ready'};
@@ -389,6 +391,7 @@ function studioProcess(){
  return `<section class="studio-process" aria-labelledby="studio-process-title"><h2 id="studio-process-title">${active?'Your pitch is taking shape.':'Make the story your own.'}</h2>
  <p role="status" aria-live="polite">${esc(!active&&build&&Object.values(build.steps).includes('running')?'Automatic preparation was interrupted. Your saved idea is ready to edit; retry in the writing assistant.':build?.message||'Start with your user, show the product workflow, and add evidence as you go.')}</p>
 
+ ${criteria.length?`<section class="studio-next-facts"><h3>Your judging rubric</h3><p>Suggested slide assignments from the weights in your brief.</p><ul>${criteria.map(c=>`<li><strong>${esc(c.title)} · ${c.amount}${c.unit}</strong><p>${esc(c.prompt)}</p>${c.section?`<button class="btn text" data-action="edit-${c.section}">Edit ${c.section} slide</button>`:'Choose the most relevant slide.'}</li>`).join('')}</ul></section>`:''}
  <section class="studio-next-facts" aria-label="Your pitch package"><h3>Your pitch package.</h3><p>${delivery.filled} of ${delivery.total} slides have draft content. ${delivery.missing.length?'Missing facts stay marked so you can complete them.':'Content is filled; check evidence, rules and the exported layout before submitting.'}</p>
  <div class="toolbar"><button class="btn primary" data-export="zip">Download the pitch kit ${icon('download',15)}</button><button class="btn" data-action="preview-pitch-kit">Preview script &amp; judge questions</button><button class="btn" data-export="pptx">Editable PowerPoint</button></div>
  <details><summary>Inside your package</summary><ul>${delivery.files.map(file=>'<li>'+esc(file)+'</li>').join('')}</ul><p>Scripts and answer drafts use your current content. Missing information is a prompt, not a verified result.</p></details>

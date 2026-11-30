@@ -1,3 +1,4 @@
+import {rubricCriteria} from './rubric.mjs';
 import {analyze, clean, questions, slides, themes} from './engine.mjs?v=competition-round-1';
 import {slideReadability} from './deck-design.mjs?v=competition-round-1';
 import {challengeQuestions, normalizePreparation, requirementState, runOfShow, signature} from './preparation.mjs?v=pitchviva-1';
@@ -65,7 +66,7 @@ function buildReport(p) {
   const deckIssues = assessment.issues.filter(issue => !issue.slide).map(issue => issue.detail);
   return ['HOW YOUR DECK WAS BUILT', context(p),
     'The deck orders your material as problem, solution, approach, evidence, impact and next step.',
-    ...deckIssues, ...sections, layoutNote].join('\n\n') + '\n';
+    ...deckIssues, ...rubricCriteria(p.rules).map(c=>'Judging criterion — '+c.rule+'\nSuggested slide — '+(c.section||'Assign manually')+'\n'+c.prompt), ...sections, layoutNote].join('\n\n') + '\n';
 }
 
 function speakerScript(p) {
@@ -160,7 +161,8 @@ export function resolvedSpeakerNotes(project){
   if(supplied)return [slide.key,supplied];
   const content=hasDraft(project[slide.key])?clean(project[slide.key],6000):missingAnswer[index];
   const opening=index===0?'Hello, we’re '+(project.team||'the team behind '+project.name)+'.':'';
-  return [slide.key,[opening,content,transitions[index]].filter(Boolean).join('\n\n')];
+  const cues=rubricCriteria(project.rules).filter(c=>c.section===slide.key).map(c=>'[Rehearsal cue · '+c.rule+'] '+c.prompt);
+  return [slide.key,[opening,content,...cues,transitions[index]].filter(Boolean).join('\n\n')];
  }));
 }
 export function withSpeakerNotes(project){

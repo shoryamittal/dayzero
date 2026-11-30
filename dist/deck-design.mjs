@@ -1,3 +1,4 @@
+import {rubricCriteria} from './rubric.mjs';
 import {normalizePDFText, questions, slides, themes, wrapText} from './engine.mjs?v=competition-round-1';
 
 const WIDTH = 960;
@@ -63,7 +64,8 @@ export function slideDesign(project, slide, index) {
   const original = layouts[slide.key];
   const dense = slide.text.length > 430 || slide.text.split('\n').length > 7;
   const picture = project.slideImages?.[slide.key];
-  const headline = project.slideHeadlines?.[slide.key];
+  const rubricHeading = rubricCriteria(project.rules).find(c=>c.section===slide.key && c.title.length<=64);
+  const headline = project.slideHeadlines?.[slide.key] || rubricHeading?.title;
   const layout = picture
     ? {title:[54,118,466,104,headline?42:52],body:[55,249,463,219,26]}
     : headline ? {title:[54,101,852,125,48],body:[56,253,848,218,30],rule:[54,232,852,2]}

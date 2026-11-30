@@ -1,3 +1,4 @@
+import {rubricCriteria} from './rubric.mjs';
 const nodes = (root, name) => Array.from(root.getElementsByTagNameNS('*', name));
 const words = value => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 const stop = new Set('a an the for with must include demonstrate show should our and or in of on to by points weight criterion criteria evidence your slide slides project team'.split(' '));
@@ -201,9 +202,17 @@ export function buildReview(slides, rules='') {
  priority.push('Chart review','Table review','Diagram review','Playback','Repeated passage');
  const lens=topic=>topic==='Evidence'?'evidence':['Projection','Reading load','Typography','Long passage'].includes(topic)?'readability':topic==='Submission'?'rules':'clarity';
  const issues=slides.flatMap(auditSlide).concat(repeated).sort((a,b)=>priority.indexOf(a.topic)-priority.indexOf(b.topic)).map((i,n)=>({...i,id:'slide-'+n,lens:lens(i.topic),severity:['Unfinished text','Evidence','Submission'].includes(i.topic)?'priority':'review',basis:['Projection','Object bounds','Image accessibility','Typography','Submission','Reading load','Chart review','Table review','Diagram review','Playback'].includes(i.topic)?'File check':'Wording check'}));
- const checks=splitReviewRules(rules).map(({rule,originalRule},n)=>({id:'rule-'+n,rule,originalRule,...assessRule(rule,slides)}));
+ const weighted=new Map(rubricCriteria(rules).map(c=>[c.rule,c]));
+ const checks=splitReviewRules(rules).map(({rule,originalRule},n)=>({id:'rule-'+n,rule,originalRule,...assessRule(weighted.get(rule)?.title||rule,slides)}));
  const breaches=checks.filter(c=>['Over limit','Below minimum','Font mismatch'].includes(c.state));
- const findings=[...breaches.map(c=>({id:c.id,topic:c.state,quote:c.rule,action:c.detail,index:c.slide||null,lens:'rules',severity:'priority',basis:'Supplied rule'})),...issues];
+ const rubricGaps=checks.filter(c=>weighted.has(c.rule)&&c.state!=='Candidate evidence').map(c=>{
+  const criterion=weighted.get(c.rule);
+  return {id:c.id,topic:'Judging criterion needs evidence',quote:c.rule,action:c.detail+' '+criterion.prompt,index:c.slide||null,
+   lens:'rules',severity:'priority',basis:'Supplied rubric'};
+ });
+ if(new Set(rubricGaps.map(g=>weighted.get(g.quote).unit)).size===1)
+  rubricGaps.sort((a,b)=>weighted.get(b.quote).amount-weighted.get(a.quote).amount);
+ const findings=[...breaches.map(c=>({id:c.id,topic:c.state,quote:c.rule,action:c.detail,index:c.slide||null,lens:'rules',severity:'priority',basis:'Supplied rule'})),...rubricGaps,...issues];
  return {slides,suppliedRules:rules,issues,checks,breaches,findings,totalWords:slides.reduce((n,s)=>n+s.count,0),affected:slides.filter(s=>issues.some(i=>i.index===s.index)).length,priority:findings.filter(i=>i.severity==='priority').length};
 }
 
