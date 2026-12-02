@@ -1,3 +1,4 @@
+import {analysisOptions} from './connected-analysis.mjs';
 import {buildStudioPitch} from './pitch-builder.mjs';
 import {externalIntegrationsEnabled} from './integration-policy.mjs';
 export const studioLookups = new Map();
@@ -17,19 +18,20 @@ export function pitchStart(icons) {
  <div class="field"><label for="launch-rules">Extra rules from your organiser</label><textarea id="launch-rules" name="rules" maxlength="3000" rows="3" placeholder="Paste one requirement per line. For example: Technical feasibility (40 points) or Maximum 6 slides."></textarea></div>
  <div class="field"><label for="launch-name">Project title</label><input id="launch-name" name="name" maxlength="80" placeholder="You can name it later"></div>
  <div class="field"><label for="launch-team">Team / presenter names</label><input id="launch-team" name="team" maxlength="100" placeholder="Add names now or in the editor"></div></details>
+ ${analysisOptions('draft')}
  <button type="submit" class="launch-primary">Build my pitch ${icons.arrow}</button>
- <p class="pitch-start-note">${connected?'Opens your editable Pitch Studio immediately. We’ll try to research the competition and draft your story.':'Opens your editable Pitch Studio immediately. AI drafting and online research are pending; editing, local checks, rehearsal and downloads work now.'} Missing facts stay clearly marked.</p>
- <details class="pitch-content-use"><summary>How your idea is used</summary><p>${connected?'Your idea and optional details are sent to our service and, when available, Google Gemini to draft your pitch. Google may use free-tier submissions to improve its products. We don’t save this content on our server.':'Your idea, facts and rules stay in this browser. This version sends no AI, live competition research or payment requests. Explicitly labelled notes can be arranged into the six story sections without changing your facts.'} Your editable project is saved in this browser. Export a project backup to keep a durable copy.</p></details>
+ <p class="pitch-start-note">${connected?'Opens your editable Pitch Studio immediately. We’ll try to research the competition and draft your story.':'Opens your editable Pitch Studio immediately. Choose optional AI drafting above if it is available on this host.'} Missing facts stay clearly marked.</p>
+ <details class="pitch-content-use"><summary>How your idea is used</summary><p>${connected?'Your idea and optional details are sent to our service and, when available, Google Gemini to draft your pitch. Google may use free-tier submissions to improve its products. We don’t save this content on our server.':'Your idea, facts and rules stay in this browser. Connected analysis is optional and asks before sending your project details. Explicitly labelled notes can be arranged into the six story sections without changing your facts.'} Your editable project is saved in this browser. Export a project backup to keep a durable copy.</p></details>
  </form><aside class="pitch-start-aside"><div class="launch-output-label"><span><i></i> YOUR NEXT STOP</span><span>PITCH STUDIO</span></div>
  <div id="launch-draft-preview"></div><ol class="pitch-promises">
  <li><b>01</b><div><strong>A story built around your user</strong><p>The problem, the product workflow, and why your solution helps.</p></div></li>
- <li><b>02</b><div><strong>${connected?'Competition context, collected for you':'Your competition requirements'}</strong><p>${connected?'Readable requirements and reference sources, with gaps made clear.':'Keep supplied rules and map them to your slides. Live research stays pending.'}</p></div></li>
+ <li><b>02</b><div><strong>${connected?'Competition context, collected for you':'Your competition requirements'}</strong><p>${connected?'Readable requirements and reference sources, with gaps made clear.':'Keep supplied rules and map them to your slides.'}</p></div></li>
  <li><b>03</b><div><strong>A draft you can make your own</strong><p>Edit slides, names, images and notes. Rehearse and export an editable PowerPoint.</p></div></li>
  </ol></aside></div></section>`;
 }
-export async function enrichStudio(project,href,save,refresh,isCurrent=()=>true) {
+export async function enrichStudio(project,href,save,refresh,isCurrent=()=>true,allowExternal=externalIntegrationsEnabled()) {
  if(studioLookups.has(project.id))return;
  studioLookups.set(project.id,true);
- try{return await buildStudioPitch(project,{source:href,save,refresh,isCurrent});}
+ try{return await buildStudioPitch(project,{source:href,save,refresh,isCurrent,allowExternal});}
  finally{studioLookups.delete(project.id);refresh();}
 }

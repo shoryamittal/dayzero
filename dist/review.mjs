@@ -1,3 +1,5 @@
+import {matchingPDF} from './connected-analysis.mjs';
+import {editableFinding,revisionKind,revisePowerPoint} from './review-revision.mjs';
 import {runPresentationReview} from './review-runner.mjs';
 import {deepReviewMarkdown} from './deep-review-model.mjs';
 import {deepSummary,deepSlide,deepFinding,sourceLink} from './deep-review-view.mjs';
@@ -19,9 +21,16 @@ function snippet(text,quote){
  const at=quote?text.indexOf(quote):-1;
  return at<0?esc(text):esc(text.slice(0,at))+'<mark>'+esc(quote)+'</mark>'+esc(text.slice(at+quote.length));
 }
+function revisionControl(finding,s){
+ if(s.demo || s.embeddedCount || !/\.pptx$/i.test(s.name))return '';
+ finding=editableFinding(finding,s.model.slides.find(slide=>slide.index===finding.index));
+ const kind=revisionKind(finding);
+ if(!kind)return '';
+ return `<details class="rv-edit"><summary>${kind==='font'?'Adjust slide text size':'Edit this passage'}</summary>${kind==='font'?'<p>Raise editable text below 18 pt on this slide to 18 pt. Check that the revised text fits.</p>':`<label>Replacement text<textarea rows="3" maxlength="3000" data-replacement>${esc(finding.suggested||finding.passage)}</textarea></label>`}<button type="button" class="rv-button rv-secondary" data-apply-revision="${esc(finding.id)}">Apply to a copy and recheck</button><p role="status" data-edit-status></p></details>`;
+}
 function findingCard(i,s,{compact=false}={}){
  const done=s.addressed.has(i.id);
- return `<article class="rv-finding ${done?'is-addressed':''}"><div class="rv-finding-meta"><span class="rv-badge ${i.severity==='priority'?'danger':'neutral'}">${i.severity==='priority'?'Fix first':'Review'}</span><span>${i.index?'SLIDE '+pad(i.index):'DECK RULE'} · ${esc(i.basis)}</span></div><h4>${esc(i.topic)}</h4><blockquote>${esc(i.quote)}</blockquote>${deepFinding(i)}<div class="rv-finding-actions">${compact&&i.index?`<button type="button" class="rv-text-button" data-slide="${i.index}" data-finding="${i.id}">Inspect slide ${pad(i.index)} ${icon('arrow',14)}</button>`:''}<label class="rv-checkbox"><input type="checkbox" data-address="${i.id}" ${done?'checked':''}><span>${done?'Marked addressed':'Mark addressed'}</span></label></div></article>`;
+ return `<article class="rv-finding ${done?'is-addressed':''}"><div class="rv-finding-meta"><span class="rv-badge ${i.severity==='priority'?'danger':'neutral'}">${i.severity==='priority'?'Fix first':'Review'}</span><span>${i.index?'SLIDE '+pad(i.index):'DECK RULE'} · ${esc(i.basis)}</span></div><h4>${esc(i.topic)}</h4><blockquote>${esc(i.quote)}</blockquote>${deepFinding(i)}${revisionControl(i,s)}<div class="rv-finding-actions">${compact&&i.index?`<button type="button" class="rv-text-button" data-slide="${i.index}" data-finding="${i.id}">Inspect slide ${pad(i.index)} ${icon('arrow',14)}</button>`:''}<label class="rv-checkbox"><input type="checkbox" data-address="${i.id}" ${done?'checked':''}><span>${done?'Marked addressed':'Mark addressed'}</span></label></div></article>`;
 }
 function slideMap(s) {
  const {slides, findings} = s.model;
@@ -72,20 +81,20 @@ function slidesView(s){
 function rulesView(s){return `${sectionHeading('THE BRIEF, MADE VISIBLE','Put every requirement in view.',`<button class="rv-button rv-secondary" type="button" data-edit-rules>Edit review context</button>`)}<p class="rv-section-copy">Measured limits and possible wording matches are shown separately. A topic match does not verify that a requirement is satisfied.</p><div class="rv-rules-list">${s.model.checks.map(c=>`<article class="rv-rule-card"><div><span class="rv-badge ${statusTone(c)}">${esc(c.state)}</span><h4>${esc(c.rule)}</h4><p>${esc(c.detail)}</p></div>${c.slide?`<button type="button" class="rv-button rv-secondary" data-slide="${c.slide}">Inspect slide ${pad(c.slide)} ${icon('arrow',15)}</button>`:''}</article>`).join('')||'<div class="rv-empty"><h4>Your brief is missing.</h4><p>Add the current judging rubric or submission rules, then run the review again.</p><button type="button" class="rv-button rv-primary" data-edit-rules>Add competition rules</button></div>'}</div>`;}
 function planView(s){
  const done=s.model.findings.filter(i=>s.addressed.has(i.id)).length;
- return `${sectionHeading('FROM FEEDBACK TO FOLLOW-THROUGH','Your revision plan.',`<span class="rv-pill">${done} / ${s.model.findings.length} addressed</span>`)}<p class="rv-section-copy">Make changes in your original deck, then mark items addressed here. These marks are your checklist, not a fresh verification. Download it before leaving this session.</p><div class="rv-plan-filters">${lenses.map(([id,label])=>`<button type="button" aria-pressed="${s.lens===id}" data-plan-lens="${id}">${label} <span>${s.model.findings.filter(i=>id==='all'||i.lens===id).length}</span></button>`).join('')}</div><div class="rv-plan-list">${s.model.findings.filter(i=>s.lens==='all'||i.lens===s.lens).map(i=>findingCard(i,s,{compact:true})).join('')||'<div class="rv-empty"><h4>No actions in this area.</h4><p>Review the other areas and inspect the original slides before submitting.</p></div>'}</div>`;
+ return `${sectionHeading('FROM FEEDBACK TO FOLLOW-THROUGH','Your revision plan.',`<span class="rv-pill">${done} / ${s.model.findings.length} addressed</span>`)}<p class="rv-section-copy">Apply supported edits to a copy here, or make changes in PowerPoint and upload the revision. These marks are your checklist, not a fresh verification. Download it before leaving this session.</p><div class="rv-plan-filters">${lenses.map(([id,label])=>`<button type="button" aria-pressed="${s.lens===id}" data-plan-lens="${id}">${label} <span>${s.model.findings.filter(i=>id==='all'||i.lens===id).length}</span></button>`).join('')}</div><div class="rv-plan-list">${s.model.findings.filter(i=>s.lens==='all'||i.lens===s.lens).map(i=>findingCard(i,s,{compact:true})).join('')||'<div class="rv-empty"><h4>No actions in this area.</h4><p>Review the other areas and inspect the original slides before submitting.</p></div>'}</div>`;
 }
 function revisionPanel(s) {
  if(s.demo)return '';
  const comparison=s.comparison;
  return `<section class="rv-revision"><div class="rv-revision-head"><div><h3>${comparison?'What changed between drafts?':'Made edits in PowerPoint?'}</h3><p>${comparison?`Previous: ${esc(comparison.name)} · Current: ${esc(s.name)}`:'Choose your revised deck to compare both drafts against the same brief.'}</p></div><label class="rv-revision-picker rv-button rv-secondary">Compare revised presentation ${icon('upload',16)}<input type="file" accept=".pptx,.pptm,.ppsx,.ppsm,.potx,.potm,.ppt,.pps,.pot" aria-label="Compare revised presentation" data-revision ${s.comparing?'disabled':''}></label></div>
- ${comparison?`<div class="rv-deltas">${comparison.rows.map(r=>`<div><span>${r.label}</span><strong><small>${r.before}</small> → ${r.after}</strong></div>`).join('')}</div><p>Counts come from a fresh review. A change in count can also reflect added or removed slides.</p>`:''}
+ ${comparison?`<div class="rv-deltas">${comparison.rows.map(r=>`<div><span>${r.label}</span><strong><small>${r.before}</small> → ${r.after}</strong></div>`).join('')}</div><p>Counts compare on-device checks against the same brief. A change in count can also reflect added or removed slides.</p>`:''}
  ${s.comparing?'<button type="button" class="rv-button rv-secondary" data-cancel-comparison>Cancel comparison</button>':''}<p class="rv-status" data-revision-status role="status">${esc(s.revisionMessage||'')}</p></section>`;
 }
 function render(s){
  const m=s.model,report=s.report;
  const next=m.findings.find(f=>!s.addressed.has(f.id));
  const nextAction=next?(next.index?`data-slide="${next.index}" data-finding="${esc(next.id)}"`:'data-view="rules"'):'data-view="slides"';
- report.innerHTML=`<div class="rv-results-header"><div><span class="rv-eyebrow"><i></i> ${s.demo?'FICTIONAL EXAMPLE REVIEW':'YOUR DECK, WITH FRESH EYES'}</span><h2>${esc(s.event||s.name.replace(/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i,''))}</h2><p>${esc(s.name)} <span>·</span> ${s.stage==='demo'?'Live demo':s.stage==='auto'?'Competition review':'Idea screening'} <span>·</span> ${m.slides.length} slides inspected</p></div><div class="rv-results-actions"><button type="button" class="rv-button rv-secondary" data-download>${icon('download',16)} Download report</button><button type="button" class="rv-button rv-secondary" data-print>Print / save PDF</button><button type="button" class="rv-button rv-primary" data-edit-context>Review another presentation ${icon('arrow',16)}</button></div></div>
+ report.innerHTML=`<div class="rv-results-header"><div><span class="rv-eyebrow"><i></i> ${s.demo?'FICTIONAL EXAMPLE REVIEW':'YOUR DECK, WITH FRESH EYES'}</span><h2>${esc(s.event||s.name.replace(/\.(?:pptx|pptm|ppsx|ppsm|potx|potm)$/i,''))}</h2><p>${esc(s.name)} <span>·</span> ${s.stage==='demo'?'Live demo':s.stage==='auto'?'Competition review':'Idea screening'} <span>·</span> ${m.slides.length} slides inspected</p></div><div class="rv-results-actions">${s.revised?'<button type="button" class="rv-button rv-primary" data-save-revision>Download revised PowerPoint</button>':''}<button type="button" class="rv-button rv-secondary" data-download>${icon('download',16)} Download report</button><button type="button" class="rv-button rv-secondary" data-print>Print / save PDF</button><button type="button" class="rv-button rv-primary" data-edit-context>Review another presentation ${icon('arrow',16)}</button></div></div>
  <div class="rv-stale" role="status" ${s.stale?'':'hidden'}>Review settings changed. Run the review again to update these findings.</div>
  <div class="rv-summary"><div class="rv-summary-lead"><span>${s.demo?'EXAMPLE REVIEW':'REVISION BRIEF'}</span><strong>${next?esc(next.topic):m.findings.length?'Checklist complete':'Ready for a visual pass'}</strong><p>${next?esc(next.index?'Slide '+pad(next.index)+' · '+(m.slides.find(sl=>sl.index===next.index)?.title||''):next.quote):'Open the slides in order and check the final rendering.'}</p><button type="button" class="rv-next-action" ${nextAction}>${next?'Inspect first open item':'Inspect slide sequence'} ${icon('arrow',15)}</button></div>${[[m.priority,'Priority actions','Fix these first'],[m.affected+'/'+m.slides.length,'Slides with observations','Editable text & metadata'],[m.checks.length,'Rules supplied',m.checks.length?m.breaches.length+' measured breach'+(m.breaches.length===1?'':'es'):'Add your organiser’s brief']].map(([n,label,detail])=>`<div class="rv-summary-stat"><strong>${n}</strong><span>${label}</span><small>${detail}</small></div>`).join('')}</div>
  <nav class="rv-view-nav" aria-label="Review views">${[['overview','Overview'],['slides','Slide review'],['rules','Rule check'],['plan','Action plan']].map(([id,label])=>`<button type="button" data-view="${id}" aria-pressed="${s.view===id}">${label}${id==='plan'?`<span>${m.findings.length}</span>`:''}</button>`).join('')}<span class="rv-session-status">${icon('shield',13)} ${s.demo?'Example review':m.deepReview?.complete?'Gemini · deep review':m.execution==='local'?'On-device checks · not saved':'Standard checks · not saved'}</span></nav>
@@ -98,10 +107,10 @@ function render(s){
  }
  report.hidden=false;
 }
-function showReport({file,event='',rules='',slides,stage='screening',demo=false,embeddedCount=0,comparison=null,stale=false,source='',additionalRules='',context=null,model=buildReview(slides,rules)}){
+function showReport({file,event='',rules='',slides,stage='screening',demo=false,embeddedCount=0,comparison=null,stale=false,source='',additionalRules='',context=null,revised=false,revisionMessage='',model=buildReview(slides,rules)}){
  const report=$('report');if(!report)return;
  states.get(report)?.comparisonRun?.abort();
- const s={context,rules,source,additionalRules,comparison,stale,model,report,name:file.name,event,stage,demo,embeddedCount,view:'overview',active:slides[0].index,lens:'all',addressed:new Set(),highlight:null};
+ const s={file,revised,revisionMessage,context,rules,source,additionalRules,comparison,stale,model,report,name:file.name,event,stage,demo,embeddedCount,view:'overview',active:slides[0].index,lens:'all',addressed:new Set(),highlight:null};
  states.set(report,s);render(s);report.focus({preventScroll:true});report.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function refreshFile(form){
@@ -120,6 +129,11 @@ document.addEventListener('click',e=>{
  if(e.target.closest('[data-review-demo]')){if($('intake')?.hasAttribute('aria-busy'))return;showReport({file:{name:'CampusLoop — example.pptx'},event:'Campus innovation challenge',rules:demoRules,slides:demoSlides,stage:'screening',demo:true});return;}
  const report=e.target.closest('#report'),s=report&&states.get(report);if(!s)return;
  const button=e.target.closest('button');if(!button)return;
+ if(button.dataset.applyRevision){applyRevision(s,button);return;}
+ if(button.hasAttribute('data-save-revision')){
+  const link=document.createElement('a'),url=URL.createObjectURL(s.file);
+  link.href=url;link.download=s.file.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);return;
+ }
  if(button.hasAttribute('data-cancel-comparison')){s.comparisonRun?.abort();return;}
  if(button.hasAttribute('data-edit-rules')){editContext(true);return;}
  if(button.hasAttribute('data-edit-context')){editContext();return;}
@@ -164,6 +178,10 @@ document.addEventListener('change',async e=>{
  if(!e.target.matches('[data-revision]')||!e.target.files[0])return;
  const report=e.target.closest('#report'),s=states.get(report),file=e.target.files[0];
  if(!s||s.comparing)return;
+ await compareRevision(s,file);
+});
+async function compareRevision(s,file,finding=null){
+ const report=s.report;
  s.comparing=true;const controller=new AbortController();s.comparisonRun=controller;render(s);
  const update=(_,message)=>{s.revisionMessage=message;const status=report.querySelector('[data-revision-status]');if(status&&states.get(report)===s)status.textContent=message;};
  try {
@@ -173,11 +191,34 @@ document.addEventListener('change',async e=>{
   const result=await runPresentationReview(slides,{event:s.event,source:s.source,additionalRules:s.additionalRules,signal:controller.signal,baseline:s.context||{rules:s.rules,source:s.source,...s.model.research},onProgress:message=>update(3,message)});
   const model=result.model;
   if(states.get(report)!==s||!report.isConnected)return;
-  showReport({file,slides,rules:result.rules,source:result.source,additionalRules:s.additionalRules,event:s.event,stage:s.stage,embeddedCount,stale:s.stale,model,context:result.context,
-   comparison:{name:s.name,sameBrief:true,rows:compareReviews(s.model,model)}});
+  const stillFlagged=finding && model.findings.some(item=>item.index===finding.index && item.topic===finding.topic);
+  showReport({file,slides,revised:Boolean(finding),revisionMessage:finding?(finding.suggested?'Suggested wording saved. Run a new connected review for updated AI feedback.':stillFlagged?'This slide still has a finding in this category.':'The revised slide passed this check.'):'',rules:result.rules,source:result.source,additionalRules:s.additionalRules,event:s.event,stage:s.stage,embeddedCount,stale:s.stale,model,context:result.context,
+   comparison:{name:s.name,sameBrief:true,rows:compareReviews(s.model.deepReview?buildReview(s.model.slides,s.rules):s.model,model)}});
  }catch(error){update(0,error.message||'Choose another PowerPoint and try again.');}
  finally{s.comparing=false;s.comparisonRun=null;if(states.get(report)===s)render(s);}
-});
+}
+async function applyRevision(s,button){
+ if(s.comparing || s.editing)return;
+ const item=s.model.findings.find(item=>item.id===button.dataset.applyRevision);
+ const finding=editableFinding(item,s.model.slides.find(slide=>slide.index===item?.index));
+ if(!finding)return;
+ s.editing=true;button.disabled=true;
+ const panel=button.closest('.rv-edit');
+ try{
+  const file=await revisePowerPoint(s.file,finding,panel.querySelector('textarea')?.value||'',window.JSZip);
+  if(states.get(s.report)===s && s.report.isConnected && !s.comparing)await compareRevision(s,file,finding);
+ }catch(error){panel.querySelector('[data-edit-status]').textContent=error.message;}
+ finally{s.editing=false;button.disabled=false;}
+}
+export async function reviewGeneratedFile(file,project){
+ const form=$('intake'),transfer=new DataTransfer();
+ transfer.items.add(file);$('file').files=transfer.files;
+ refreshFile(form);
+ $('event').value=project.event||'';
+ $('review-source').value=project.pitchBuild?.source||'';
+ $('review-additional-rules').value=(project.rules||'').slice(0,3000);
+ form.requestSubmit();
+}
 let deepRun;
 document.addEventListener('click',e=>{if(e.target.closest('#review-cancel'))deepRun?.abort();});
 document.addEventListener('submit',async e=>{
@@ -189,10 +230,11 @@ document.addEventListener('submit',async e=>{
  const step=(n,message)=>{progress.dataset.step=n;$('status').textContent=message;};
  try{
   const {slides,embeddedCount}=await inspectFile(file,step,controller.signal);
-  const result=await runPresentationReview(slides,{event,source,additionalRules,signal:controller.signal,onProgress:message=>step(3,message)});
+  const visualPDF=await matchingPDF(form);
+  const result=await runPresentationReview(slides,{event,source,additionalRules,externalEnabled:!!form.elements.connectedAnalysis?.checked,visualPDF,signal:controller.signal,onProgress:message=>step(3,message)});
   if(!form.isConnected||controller.signal.aborted)return;
   showReport({file,event,rules:result.rules,source:result.source,additionalRules,slides,stage:'auto',embeddedCount,model:result.model,context:result.context});
-  step(3,result.model.aiError?'Your completed checks are ready. Some analysis was unavailable.':'Your on-device review is ready.');
+  step(3,result.model.aiError?'Your completed checks are ready. Some analysis was unavailable.':result.model.deepReview?.complete?'Your AI review is ready.':'Your on-device review is ready.');
  }catch(error){
   if(!form.isConnected)return;
   $('status').classList.add('is-error');$('status').textContent=error.message||'We could not review this file. Please try again.';

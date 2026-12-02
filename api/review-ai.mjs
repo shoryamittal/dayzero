@@ -2,7 +2,7 @@ import {prepareCompetition} from './review-research.mjs';
 import {model as defaultModel} from '../dist/assist-model.mjs';
 import {reviewInput} from './deck-review.mjs';
 import {deepContext,validateSlideBatch,validateStrategy} from '../dist/deep-review-model.mjs';
-import {trustedProvider, externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
+import {providerAccess,trustedProvider, externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const str={type:'STRING'},integer={type:'INTEGER'};
 const object=(properties)=>({type:'OBJECT',properties,required:Object.keys(properties)});
@@ -62,7 +62,7 @@ async function discover(query,key,fetcher,signal){
    return {answer,sources,suggestions:String(candidate.groundingMetadata?.searchEntryPoint?.renderedContent||'').slice(0,60000),checked:new Date().toISOString()};
 }
 export async function handleReviewAI(request,{fetcher=fetch,serverKey=process.env.GEMINI_API_KEY||'',reader,externalEnabled=externalAPIsEnabled()}={}){
- if(request.method==='GET')return reply({available:externalEnabled&&validProviderKey(serverKey),provider:'Gemini',model:defaultModel,status:externalEnabled?'configured':'pending'});
+ if(request.method==='GET')return reply({gatewayReady:providerAccess(request.headers.get('authorization'))===200,available:externalEnabled&&validProviderKey(serverKey),provider:'Gemini',model:defaultModel,status:externalEnabled?'configured':'pending'});
  if(request.method!=='POST')return reply({error:'Use POST.'},405);
  const origin=request.headers.get('origin');
  if((origin&&origin!==new URL(request.url).origin)||request.headers.get('sec-fetch-site')==='cross-site')return reply({error:'Use this website to start the review.'},403);

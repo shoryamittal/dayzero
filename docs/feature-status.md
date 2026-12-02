@@ -1,6 +1,12 @@
 # PitchViva feature status
 
-Reviewed and updated on 26 November 2026.
+The 26 November baseline below describes the default offline workflow.
+
+## 2 December update
+
+Export kit now lets a team choose one to six story sections, generate the editable PowerPoint and review the generated file directly. For supported PPTX files, the action plan offers passage edits and an 18 pt projection fix. Applying an edit creates a new PowerPoint and rechecks it against the original brief before download.
+
+The intake forms also support per-submission AI drafting, competition research and review when a trusted gateway and Gemini are available. Visual review takes a corresponding PDF and confirmation of slide order. These connected capabilities are unverified against a live provider in this workspace. See the [current operating instructions](../README.md#optional-connected-analysis).
 
 ## Release scope
 

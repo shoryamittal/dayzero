@@ -1,4 +1,4 @@
-importScripts('/offline-assets.js?v=3a926146db27b067');
+importScripts('/offline-assets.js?v=84f28a16040eda70');
 
 const {version, assets} = self.PITCHVIVA_OFFLINE;
 const CACHE = 'dayzero-shell-local-' + version;

@@ -203,3 +203,8 @@
 .rv-next-action:focus-visible {outline:3px solid white;outline-offset:3px}
 .rv-inventory {color:#514956;font-size:.875rem;line-height:1.5;margin:12px 0}
 @media(max-width:520px){.rv-studio .rv-map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.rv-edit {margin-block: .75rem; padding: .75rem; border: 1px solid currentColor; border-radius: .5rem}
+.rv-edit summary {cursor: pointer; font-weight: 600}
+.rv-edit textarea {display: block; width: 100%; box-sizing: border-box; margin-block: .5rem; font: inherit}
+#export-sections {display: flex; flex-wrap: wrap; gap: 1rem; margin-block: 1rem; padding: 1rem}

@@ -2,7 +2,7 @@
 
 A competition pitch workspace for student teams: prepare an editable story, keep evidence and organizer rules beside it, review an existing PowerPoint, rehearse, and download the complete handoff.
 
-**This release runs locally with live integrations intentionally pending.** No API key, account, payment or provider request is required to use the browser workspace. Existing provider credentials cannot activate live calls on their own.
+**PitchViva runs locally by default.** No API key, account, payment or provider request is required to use the browser workspace. Existing provider credentials cannot activate live calls on their own.
 
 ## Run the complete app
 
@@ -63,9 +63,13 @@ Browser exports contain six slides. A conflicting event slide limit is flagged; 
 
 The built-in PDF renderer supports its documented Latin-text range. Unsupported scripts produce a clear message; Unicode text remains in the editable PowerPoint, which can be exported to PDF with suitable fonts installed. The ZIP kit still includes the PPTX and a PDF fallback note. No cross-editor layout guarantee is made.
 
-## API work deliberately pending
+## Generate, revise and recheck a PowerPoint
 
-The browser policy is in `dist/integration-policy.mjs`; its live-service switch is off. Node provider routes independently require `PITCHVIVA_ENABLE_EXTERNAL_APIS=1` and owner-side credentials. Python local launchers force paid external access off. Never put provider keys in browser fields, project backups, tracked source or client-visible environment variables.
+In the workspace, open **Export kit**, select one to six story sections and choose **Generate and review**. The standalone reviewer also accepts an existing deck. In the action plan, open a supported wording or projection finding, review the edit and apply it. The reviewer reopens the edited file, checks it against the same brief and offers the revised PPTX for download. Edit controls require an editable, macro-free PPTX without embedded objects. For ambiguous text, complex paragraphs or other formats, use PowerPoint and upload the revision for comparison.
+
+## Optional connected analysis
+
+The creation and review forms have a per-submission opt-in. **Check availability** sends no deck content. The option appears only if the server reports both a provider key and an authenticated gateway request. The gateway must authenticate the visitor, strip client-supplied authorization and inject its server-only bearer token for the same-origin provider GET and POST routes. For visual review, attach a matching PDF and confirm its slide order. Rechecks use local checks and the saved brief. Node provider routes independently require `PITCHVIVA_ENABLE_EXTERNAL_APIS=1` and owner-side credentials. Python local launchers force paid external access off. Never put provider keys in browser fields, project backups, tracked source or client-visible environment variables.
 
 [API activation and remaining work](docs/integrations-pending.md) records the later tasks for AI, live research, media, cloud accounts, payment/order handling and cohort operations. These services are not presented as finished by this release. A key alone does not implement customer authentication, payment webhooks, order entitlements or production recovery.
 

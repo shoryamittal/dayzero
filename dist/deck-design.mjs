@@ -54,7 +54,7 @@ function fit(item, measure = measureApprox, minimum = 6) {
   return {size: minimum, lines, fits: false};
 }
 
-export function slideDesign(project, slide, index) {
+export function slideDesign(project, slide, index, count = 6) {
   const theme = themes[project.template] || themes.botanical;
   const light = ['solution', 'proof'].includes(slide.key);
   const background = light ? mix(PAPER, theme.bg, 0.08) : theme.bg;
@@ -81,7 +81,7 @@ export function slideDesign(project, slide, index) {
   if (layout.band) shapes.push({box: layout.band, color: mix(background, theme.bg, 0.09)});
   const items = [
     text(project.name, [INSET, 30, 670, 35, 15], muted, {bold: true, role: 'name'}),
-    text(ordinal + ' / 06', [745, 30, 161, 24, 15], muted, {align: 'right'}),
+    text(ordinal + ' / ' + String(count).padStart(2, '0'), [745, 30, 161, 24, 15], muted, {align: 'right'}),
     text(headline||slide.title, layout.title, foreground, {bold: true, align: layout.align, role: 'title'}),
     text(slide.text, layout.body, foreground, {align: layout.align, role: 'body'}),
     text(provenance, [INSET, 503, 745, 21, 12], muted)
@@ -132,7 +132,7 @@ async function imageData(src) {
   return 'data:image/png;base64,' + btoa(binary);
 }
 
-export async function makePowerPoint(project, PptxGenJS, designSlide = slideDesign) {
+export async function makePowerPoint(project, PptxGenJS, designSlide = slideDesign, selectedKeys) {
   const deck = new PptxGenJS();
   deck.defineLayout({name: 'PitchViva Wide', width: WIDTH / 72, height: HEIGHT / 72});
   deck.layout = 'PitchViva Wide';
@@ -140,9 +140,13 @@ export async function makePowerPoint(project, PptxGenJS, designSlide = slideDesi
   deck.subject = project.demo ? 'Fictional sample pitch' : 'Pitch draft for review';
   deck.title = project.name;
   deck.lang = 'en-IN';
-  for (const [index, slide] of slides(project).entries()) {
+  const fullStory = slides(project);
+  const selected = selectedKeys ? fullStory.filter(slide => selectedKeys.includes(slide.key)) : fullStory;
+  if (!selected.length) throw Error('Choose at least one slide.');
+  for (const [index, slide] of selected.entries()) {
+    const question = questions[fullStory.indexOf(slide)];
     const page = deck.addSlide();
-    const design = designSlide(project, slide, index);
+    const design = designSlide(project, slide, index, selected.length);
     page.background = {color: design.background};
     for (const {box:[x,y,width,height],color} of design.shapes) {
       page.addShape(deck.ShapeType.rect, {
@@ -165,7 +169,7 @@ export async function makePowerPoint(project, PptxGenJS, designSlide = slideDesi
       project.notes?.[slide.key] || '',
       ...(project.evidence || []).filter(note => note.slide === slide.key)
         .map(note => `Source note (student supplied): ${note.claim} | ${note.source}`),
-      `Practice question: ${questions[index][1]}`, questions[index][2],
+      `Practice question: ${question[1]}`, question[2],
       'Draft. No AI jury has been run.'
     ]);
   }

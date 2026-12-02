@@ -1,5 +1,5 @@
 import {assistInput, model, modes, sections, validateAssistResult} from '../dist/assist-model.mjs';
-import {trustedProvider, externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
+import {providerAccess,trustedProvider, externalAPIsEnabled, validProviderKey, pendingIntegration} from './service-policy.mjs';
 
 const instructions = {
   draft: [
@@ -50,7 +50,7 @@ function schema(mode) {
 }
 
 export async function handleAssist(request, fetcher = fetch, {serverKey=process.env.GEMINI_API_KEY||'',externalEnabled=externalAPIsEnabled()}={}) {
-  if (request.method === 'GET') return reply({provider: 'Gemini', model, ownKeyRequired: false, available: externalEnabled && validProviderKey(serverKey), status: externalEnabled ? 'configured' : 'pending'});
+  if (request.method === 'GET') return reply({provider: 'Gemini', model, ownKeyRequired: false, gatewayReady: providerAccess(request.headers.get('authorization')) === 200, available: externalEnabled && validProviderKey(serverKey), status: externalEnabled ? 'configured' : 'pending'});
   if (request.method !== 'POST') return reply({error: 'Use POST for AI requests.'}, 405);
   const origin = request.headers.get('origin');
   if ((origin && origin !== new URL(request.url).origin)||request.headers.get('sec-fetch-site')==='cross-site') return reply({error: 'Open AI Studio on its own site.'}, 403);
