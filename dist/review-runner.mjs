@@ -5,7 +5,7 @@ import {externalIntegrationsEnabled} from './integration-policy.mjs';
 const cancelled=signal=>{if(signal?.aborted)throw Error('Review cancelled.');};
 const safeSource=value=>{try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url.href:'';}catch{return '';}};
 
-export async function runPresentationReview(slides,{event='',source='',additionalRules='',signal,onProgress=()=>{},fetcher=fetch,externalEnabled=externalIntegrationsEnabled(),baseline}={}){
+export async function runPresentationReview(slides,{event='',source='',additionalRules='',visualPDF='',signal,onProgress=()=>{},fetcher=fetch,externalEnabled=externalIntegrationsEnabled(),baseline}={}){
  cancelled(signal);
  additionalRules=String(additionalRules||'').trim().slice(0,3000);
  source=safeSource(source);
@@ -39,7 +39,7 @@ export async function runPresentationReview(slides,{event='',source='',additiona
  let model=await requestDeckReview(slides,prepared.rules,fetcher,{signal,remote:false});
  cancelled(signal);
  if(externalEnabled&&prepared.available){
-  try{model=await requestDeepReview(model,{event,rules:prepared.rules,reference:prepared.reference,source:prepared.source,referenceSource:prepared.referenceSource,stage:'Use the applicable round only if established by the provided sources; flag ambiguity'},
+  try{model=await requestDeepReview(model,{event,...(visualPDF?{visualPDF,visualConfirmed:true}:{}),rules:prepared.rules,reference:prepared.reference,source:prepared.source,referenceSource:prepared.referenceSource,stage:'Use the applicable round only if established by the provided sources; flag ambiguity'},
    {signal,onProgress,fetcher,externalEnabled});}
   catch{cancelled(signal);model.aiError='In-depth analysis could not finish. The completed text, typography and rule checks are shown below.';}
  }else if(externalEnabled)model.aiError='In-depth analysis is temporarily unavailable. This review contains text, typography and readable-rule checks only.';
